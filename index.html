@@ -1,0 +1,924 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Why Is My Relation Broken?</title>
+<style>
+  :root {
+    --red: #dc3545;
+    --amber: #f59e0b;
+    --blue: #3b82f6;
+    --green: #22c55e;
+    --gray-50: #f9fafb;
+    --gray-100: #f3f4f6;
+    --gray-200: #e5e7eb;
+    --gray-300: #d1d5db;
+    --gray-500: #6b7280;
+    --gray-700: #374151;
+    --gray-900: #111827;
+    --radius: 8px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: var(--gray-50);
+    color: var(--gray-900);
+    line-height: 1.5;
+    min-height: 100vh;
+  }
+  header {
+    background: #fff;
+    border-bottom: 1px solid var(--gray-200);
+    padding: 1.5rem;
+    text-align: center;
+  }
+  header h1 { font-size: 1.5rem; }
+  header p { color: var(--gray-500); font-size: 0.875rem; margin-top: 0.25rem; }
+  .container { max-width: 800px; margin: 0 auto; padding: 1.5rem; }
+  .input-row {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+  }
+  .input-row input {
+    flex: 1;
+    padding: 0.625rem 0.75rem;
+    border: 1px solid var(--gray-300);
+    border-radius: var(--radius);
+    font-size: 1rem;
+    outline: none;
+  }
+  .input-row input:focus { border-color: var(--blue); box-shadow: 0 0 0 2px rgba(59,130,246,0.15); }
+  .input-row button {
+    padding: 0.625rem 1.25rem;
+    background: var(--blue);
+    color: #fff;
+    border: none;
+    border-radius: var(--radius);
+    font-size: 1rem;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .input-row button:hover { background: #2563eb; }
+  .input-row button:disabled { opacity: 0.6; cursor: not-allowed; }
+  .examples { font-size: 0.8rem; color: var(--gray-500); }
+  .examples a { color: var(--blue); cursor: pointer; text-decoration: none; }
+  .examples a:hover { text-decoration: underline; }
+  #status {
+    text-align: center;
+    padding: 1rem;
+    color: var(--gray-500);
+    display: none;
+  }
+  #status.visible { display: block; }
+  .spinner {
+    display: inline-block;
+    width: 1rem;
+    height: 1rem;
+    border: 2px solid var(--gray-300);
+    border-top-color: var(--blue);
+    border-radius: 50%;
+    animation: spin 0.6s linear infinite;
+    vertical-align: middle;
+    margin-right: 0.5rem;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #error-msg {
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    color: var(--red);
+    padding: 0.75rem 1rem;
+    border-radius: var(--radius);
+    margin-top: 1rem;
+    display: none;
+  }
+  #error-msg.visible { display: block; }
+  #results { margin-top: 1.5rem; display: none; }
+  #results.visible { display: block; }
+  .card {
+    background: #fff;
+    border: 1px solid var(--gray-200);
+    border-radius: var(--radius);
+    padding: 1rem 1.25rem;
+    margin-bottom: 1rem;
+  }
+  .card h2 { font-size: 1.1rem; margin-bottom: 0.75rem; }
+  .summary-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem;
+  }
+  .summary-info { flex: 1; }
+  .summary-info .relation-name { font-size: 1.25rem; font-weight: 600; }
+  .summary-info .relation-meta { color: var(--gray-500); font-size: 0.875rem; margin-top: 0.25rem; }
+  .summary-info .relation-meta a { color: var(--blue); text-decoration: none; }
+  .summary-info .relation-meta a:hover { text-decoration: underline; }
+  .badge {
+    display: inline-block;
+    padding: 0.25rem 0.75rem;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .badge-error { background: #fef2f2; color: var(--red); }
+  .badge-warning { background: #fffbeb; color: #b45309; }
+  .badge-info { background: #eff6ff; color: var(--blue); }
+  .badge-pass { background: #f0fdf4; color: #15803d; }
+  .diag {
+    padding: 0.75rem 1rem;
+    border-radius: var(--radius);
+    margin-bottom: 0.5rem;
+    font-size: 0.9rem;
+  }
+  .diag-error { background: #fef2f2; border-left: 3px solid var(--red); }
+  .diag-warning { background: #fffbeb; border-left: 3px solid var(--amber); }
+  .diag-info { background: #eff6ff; border-left: 3px solid var(--blue); }
+  .diag-pass { background: #f0fdf4; border-left: 3px solid var(--green); }
+  .diag strong { display: block; margin-bottom: 0.15rem; }
+  .diag .detail { color: var(--gray-700); }
+  .diag .suggestion { color: var(--gray-500); font-size: 0.8rem; margin-top: 0.25rem; font-style: italic; }
+  .diag .coords { font-size: 0.75rem; color: var(--gray-500); margin-top: 0.25rem; }
+  .diag .coords a { color: var(--blue); text-decoration: none; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+  }
+  table th, table td {
+    text-align: left;
+    padding: 0.375rem 0.5rem;
+    border-bottom: 1px solid var(--gray-100);
+  }
+  table th { color: var(--gray-500); font-weight: 500; }
+  .tag-relevant { font-weight: 600; color: var(--blue); }
+  svg#viz {
+    width: 100%;
+    height: 400px;
+    background: #fff;
+    border: 1px solid var(--gray-200);
+    border-radius: var(--radius);
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Why Is My Relation Broken?</h1>
+  <p>Enter an OpenStreetMap relation ID to diagnose rendering issues</p>
+</header>
+<div class="container">
+  <div class="input-row">
+    <input type="text" id="relation-id" placeholder="Relation ID, e.g. 2202162" autofocus>
+    <button id="analyze-btn" onclick="analyze()">Analyze</button>
+  </div>
+  <div class="examples">
+    Try: <a onclick="tryExample(2202162)">2202162</a>
+    &middot; <a onclick="tryExample(1305830)">1305830</a>
+    &middot; <a onclick="tryExample(36990)">36990</a>
+    &middot; or paste a relation URL
+  </div>
+  <div id="status"></div>
+  <div id="error-msg"></div>
+  <div id="results"></div>
+</div>
+<script>
+'use strict';
+
+// --- Constants ---
+
+const POLYGON_KEYS = new Set([
+  'building','building:part','landuse','natural','leisure','amenity','tourism',
+  'shop','office','man_made','aeroway','power','boundary','water','waterway',
+  'place','military','healthcare','craft','emergency','historic','geological',
+  'ruins','area:highway'
+]);
+
+const POLYGON_VALUES = {
+  waterway: new Set(['riverbank','dock','boatyard','dam']),
+  highway: new Set(['services','rest_area','pedestrian','platform']),
+  railway: new Set(['station','turntable','roundhouse','platform']),
+  junction: new Set(['yes']),
+};
+
+const RENDERED_RELATION_TYPES = new Set(['multipolygon','boundary']);
+
+const NON_RENDERED_TYPES = new Set([
+  'route','route_master','restriction','associatedStreet','public_transport',
+  'site','network','enforcement','connectivity','destination_sign',
+  'waterway','street','bridge','tunnel','dual_carriageway','building',
+  'person','organization','proposed','disused','was'
+]);
+
+const BOUNDARY_RENDERED_VALUES = new Set([
+  'administrative','aboriginal_lands','national_park','protected_area'
+]);
+
+// --- Helpers ---
+
+function $(id) { return document.getElementById(id); }
+
+function setStatus(msg) {
+  const el = $('status');
+  if (msg) {
+    el.innerHTML = '<span class="spinner"></span>' + msg;
+    el.classList.add('visible');
+  } else {
+    el.classList.remove('visible');
+  }
+}
+
+function showError(msg) {
+  const el = $('error-msg');
+  el.textContent = msg;
+  el.classList.add('visible');
+}
+
+function clearResults() {
+  $('error-msg').classList.remove('visible');
+  $('results').classList.remove('visible');
+  $('results').innerHTML = '';
+}
+
+function parseInput(raw) {
+  raw = raw.trim();
+  // Handle URLs like openstreetmap.org/relation/12345 or /way/12345
+  const urlMatch = raw.match(/relation[/=](\d+)/i);
+  if (urlMatch) return urlMatch[1];
+  // Plain number
+  const numMatch = raw.match(/^(\d+)$/);
+  if (numMatch) return numMatch[1];
+  return null;
+}
+
+function tryExample(id) {
+  $('relation-id').value = id;
+  analyze();
+}
+
+$('relation-id').addEventListener('keydown', e => {
+  if (e.key === 'Enter') analyze();
+});
+
+// Load from URL hash on page load
+window.addEventListener('load', () => {
+  const hash = location.hash;
+  const m = hash.match(/relation=(\d+)/);
+  if (m) {
+    $('relation-id').value = m[1];
+    analyze();
+  }
+});
+
+// --- API ---
+
+async function fetchRelation(id) {
+  setStatus('Fetching relation ' + id + '...');
+  const resp = await fetch('https://api.openstreetmap.org/api/0.6/relation/' + id + '/full.json');
+  if (resp.status === 404) throw new Error('Relation ' + id + ' not found.');
+  if (resp.status === 410) throw new Error('Relation ' + id + ' has been deleted.');
+  if (!resp.ok) throw new Error('API error: HTTP ' + resp.status);
+  return resp.json();
+}
+
+function parseResponse(data) {
+  const nodes = new Map();
+  const ways = new Map();
+  let relation = null;
+
+  for (const el of data.elements) {
+    if (el.type === 'node') {
+      nodes.set(el.id, { lat: el.lat, lon: el.lon });
+    } else if (el.type === 'way') {
+      ways.set(el.id, { nodes: el.nodes, tags: el.tags || {} });
+    } else if (el.type === 'relation') {
+      // The /full endpoint can return sub-relations too; pick the one we asked for
+      if (!relation || el.members) {
+        relation = {
+          id: el.id,
+          tags: el.tags || {},
+          members: (el.members || []).map(m => ({
+            type: m.type,
+            ref: m.ref,
+            role: m.role || ''
+          }))
+        };
+      }
+    }
+  }
+  return { relation, ways, nodes };
+}
+
+// --- Analyzers ---
+
+function checkType(rel) {
+  const results = [];
+  const type = rel.tags.type;
+  if (!type) {
+    results.push({ severity: 'error', title: 'Missing type tag',
+      detail: 'This relation has no type= tag.',
+      suggestion: 'Add a type tag (e.g. type=multipolygon, type=boundary).' });
+    return results;
+  }
+  if (RENDERED_RELATION_TYPES.has(type)) {
+    results.push({ severity: 'pass', title: 'Relation type: ' + type,
+      detail: 'This relation type is rendered by openstreetmap-carto.' });
+  } else if (NON_RENDERED_TYPES.has(type)) {
+    results.push({ severity: 'info', title: 'Relation type "' + type + '" is not rendered as a map feature',
+      detail: 'openstreetmap-carto does not render type=' + type + ' relations as polygon/area features. Only multipolygon and boundary relations produce visible geometry.',
+      suggestion: 'If this is meant to be an area, change the type to multipolygon.' });
+  } else {
+    results.push({ severity: 'warning', title: 'Unknown relation type: ' + type,
+      detail: 'This type is not commonly recognized and may not be rendered.',
+      suggestion: 'Check the OSM wiki for valid relation types.' });
+  }
+  return results;
+}
+
+function hasPolygonTag(tags) {
+  for (const key of Object.keys(tags)) {
+    if (POLYGON_KEYS.has(key)) return key;
+    if (POLYGON_VALUES[key] && POLYGON_VALUES[key].has(tags[key])) return key + '=' + tags[key];
+  }
+  return null;
+}
+
+function checkTags(rel, ways) {
+  const results = [];
+  const type = rel.tags.type;
+  if (!RENDERED_RELATION_TYPES.has(type)) return results;
+
+  const relTag = hasPolygonTag(rel.tags);
+  if (relTag) {
+    results.push({ severity: 'pass', title: 'Has rendering tag: ' + relTag,
+      detail: 'The relation has a tag that openstreetmap-carto uses to style polygons.' });
+  } else {
+    // Check outer ways for old-style tagging
+    const outerWayIds = rel.members.filter(m => m.type === 'way' && (m.role === 'outer' || m.role === '')).map(m => m.ref);
+    let wayTag = null;
+    for (const wid of outerWayIds) {
+      const w = ways.get(wid);
+      if (w) {
+        wayTag = hasPolygonTag(w.tags);
+        if (wayTag) break;
+      }
+    }
+    if (wayTag) {
+      results.push({ severity: 'warning', title: 'Rendering tags are on the outer way, not the relation',
+        detail: 'Found "' + wayTag + '" on an outer way member. This is old-style tagging. Modern openstreetmap-carto reads tags from the relation for multipolygons.',
+        suggestion: 'Move the rendering tags (like landuse, natural, building, etc.) from the outer way to the relation itself.' });
+    } else {
+      results.push({ severity: 'error', title: 'No rendering tags found',
+        detail: 'The relation has no tags that openstreetmap-carto uses to render polygons (e.g. landuse, natural, building, leisure, amenity, etc.).',
+        suggestion: 'Add an appropriate tag to the relation, e.g. landuse=*, natural=*, building=yes.' });
+    }
+  }
+
+  // Boundary-specific checks
+  if (type === 'boundary' || rel.tags.boundary) {
+    const bval = rel.tags.boundary;
+    if (bval && !BOUNDARY_RENDERED_VALUES.has(bval)) {
+      results.push({ severity: 'info', title: 'boundary=' + bval + ' may not be rendered',
+        detail: 'openstreetmap-carto only renders certain boundary values: ' + [...BOUNDARY_RENDERED_VALUES].join(', ') + '.' });
+    }
+    if (bval === 'administrative' && !rel.tags.admin_level) {
+      results.push({ severity: 'warning', title: 'Missing admin_level tag',
+        detail: 'Administrative boundaries need an admin_level tag to render correctly.',
+        suggestion: 'Add admin_level=2 through admin_level=10 as appropriate.' });
+    }
+    if (rel.tags.admin_level) {
+      const level = parseInt(rel.tags.admin_level);
+      if (isNaN(level) || level < 1 || level > 11) {
+        results.push({ severity: 'warning', title: 'admin_level=' + rel.tags.admin_level + ' is outside rendered range',
+          detail: 'openstreetmap-carto renders admin_level values between 2 and 10.' });
+      }
+    }
+  }
+
+  return results;
+}
+
+function checkMembers(rel, ways) {
+  const results = [];
+  const type = rel.tags.type;
+  if (!RENDERED_RELATION_TYPES.has(type)) return results;
+
+  if (rel.members.length === 0) {
+    results.push({ severity: 'error', title: 'Relation has no members',
+      detail: 'This relation is empty.',
+      suggestion: 'Add way members with appropriate roles (outer, inner).' });
+    return results;
+  }
+
+  const wayMembers = rel.members.filter(m => m.type === 'way');
+  const nodeMembers = rel.members.filter(m => m.type === 'node');
+  const relMembers = rel.members.filter(m => m.type === 'relation');
+
+  if (nodeMembers.length > 0) {
+    results.push({ severity: 'warning', title: nodeMembers.length + ' node member(s)',
+      detail: 'Multipolygon/boundary relations should only contain way members. Node members are ignored for geometry.',
+      suggestion: 'Remove node members or convert them to separate features.' });
+  }
+  if (relMembers.length > 0) {
+    results.push({ severity: 'info', title: relMembers.length + ' sub-relation member(s)',
+      detail: 'This relation contains other relations. Sub-relations are not recursively resolved for rendering — their geometry will be missing.' });
+  }
+
+  const outerWays = wayMembers.filter(m => m.role === 'outer');
+  const innerWays = wayMembers.filter(m => m.role === 'inner');
+  const emptyRoles = wayMembers.filter(m => m.role === '');
+
+  if (outerWays.length === 0 && emptyRoles.length === 0) {
+    results.push({ severity: 'error', title: 'No outer ways',
+      detail: 'This relation has no members with role=outer. Without outer ways, no polygon can be formed.',
+      suggestion: 'Set the role of boundary ways to "outer".' });
+  }
+
+  if (innerWays.length > 0 && outerWays.length === 0 && emptyRoles.length === 0) {
+    results.push({ severity: 'error', title: 'Inner ways without outer ways',
+      detail: 'There are ' + innerWays.length + ' inner way(s) but no outer ways to contain them.' });
+  }
+
+  if (emptyRoles.length > 0) {
+    results.push({ severity: 'warning', title: emptyRoles.length + ' way(s) with empty role',
+      detail: 'Some way members have no role set. The renderer may guess these as "outer", but explicit roles are better.',
+      suggestion: 'Set the role to "outer" or "inner" for each way member.' });
+  }
+
+  // Duplicate ways
+  const wayCounts = new Map();
+  for (const m of wayMembers) {
+    wayCounts.set(m.ref, (wayCounts.get(m.ref) || 0) + 1);
+  }
+  const dupes = [...wayCounts.entries()].filter(([, c]) => c > 1);
+  if (dupes.length > 0) {
+    results.push({ severity: 'warning', title: dupes.length + ' duplicate way member(s)',
+      detail: 'Way(s) ' + dupes.map(([id]) => id).join(', ') + ' appear multiple times.',
+      suggestion: 'Remove duplicate member entries.' });
+  }
+
+  // Missing ways (referenced but not in /full response)
+  const missingWays = wayMembers.filter(m => !ways.has(m.ref));
+  if (missingWays.length > 0) {
+    results.push({ severity: 'error', title: missingWays.length + ' missing/deleted way(s)',
+      detail: 'Way(s) ' + missingWays.map(m => m.ref).join(', ') + ' are referenced but do not exist.',
+      suggestion: 'Remove deleted way members or replace them with valid ways.' });
+  }
+
+  if (wayMembers.length > 2000) {
+    results.push({ severity: 'warning', title: 'Very complex relation (' + wayMembers.length + ' ways)',
+      detail: 'Relations with many members may cause rendering timeouts or database performance issues.' });
+  }
+
+  return results;
+}
+
+// --- Ring Assembly ---
+
+function assembleRings(wayIds, ways, nodes) {
+  // Collect ordered node lists for each way, skipping missing
+  const wayNodes = [];
+  for (const wid of wayIds) {
+    const w = ways.get(wid);
+    if (!w) continue;
+    wayNodes.push({ id: wid, nodes: w.nodes.slice() });
+  }
+
+  const used = new Set();
+  const closedRings = [];
+  const unclosedChains = [];
+
+  // Build endpoint index: nodeId -> [{wayIdx, end:'first'|'last'}]
+  function buildIndex() {
+    const idx = new Map();
+    for (let i = 0; i < wayNodes.length; i++) {
+      if (used.has(i)) continue;
+      const ns = wayNodes[i].nodes;
+      const first = ns[0], last = ns[ns.length - 1];
+      if (!idx.has(first)) idx.set(first, []);
+      idx.get(first).push({ i, end: 'first' });
+      if (first !== last) {
+        if (!idx.has(last)) idx.set(last, []);
+        idx.get(last).push({ i, end: 'last' });
+      }
+    }
+    return idx;
+  }
+
+  for (let start = 0; start < wayNodes.length; start++) {
+    if (used.has(start)) continue;
+    used.add(start);
+    // Start chain with this way's nodes
+    let chain = wayNodes[start].nodes.slice();
+    let chainWayIds = [wayNodes[start].id];
+
+    let changed = true;
+    while (changed) {
+      changed = false;
+      const endNode = chain[chain.length - 1];
+      if (endNode === chain[0] && chain.length > 2) break; // closed
+
+      // Find a connecting way
+      for (let i = 0; i < wayNodes.length; i++) {
+        if (used.has(i)) continue;
+        const ns = wayNodes[i].nodes;
+        if (ns[0] === endNode) {
+          chain = chain.concat(ns.slice(1));
+          chainWayIds.push(wayNodes[i].id);
+          used.add(i);
+          changed = true;
+          break;
+        } else if (ns[ns.length - 1] === endNode) {
+          const rev = ns.slice().reverse();
+          chain = chain.concat(rev.slice(1));
+          chainWayIds.push(wayNodes[i].id);
+          used.add(i);
+          changed = true;
+          break;
+        }
+      }
+    }
+
+    // Also try extending from the start of the chain
+    if (chain[0] !== chain[chain.length - 1]) {
+      changed = true;
+      while (changed) {
+        changed = false;
+        const startNode = chain[0];
+        for (let i = 0; i < wayNodes.length; i++) {
+          if (used.has(i)) continue;
+          const ns = wayNodes[i].nodes;
+          if (ns[ns.length - 1] === startNode) {
+            chain = ns.slice(0, -1).concat(chain);
+            chainWayIds.unshift(wayNodes[i].id);
+            used.add(i);
+            changed = true;
+            break;
+          } else if (ns[0] === startNode) {
+            const rev = ns.slice().reverse();
+            chain = rev.slice(0, -1).concat(chain);
+            chainWayIds.unshift(wayNodes[i].id);
+            used.add(i);
+            changed = true;
+            break;
+          }
+        }
+      }
+    }
+
+    const coords = chain.map(nid => {
+      const n = nodes.get(nid);
+      return n ? [n.lon, n.lat] : null;
+    }).filter(Boolean);
+
+    const ring = { nodeIds: chain, coords, wayIds: chainWayIds };
+    if (chain.length > 2 && chain[0] === chain[chain.length - 1]) {
+      closedRings.push(ring);
+    } else {
+      unclosedChains.push(ring);
+    }
+  }
+
+  return { closedRings, unclosedChains };
+}
+
+function checkGeometry(rel, ways, nodes) {
+  const results = [];
+  const type = rel.tags.type;
+  if (!RENDERED_RELATION_TYPES.has(type)) return { results, outerRings: [], innerRings: [], outerChains: [], innerChains: [] };
+
+  const outerWayIds = rel.members
+    .filter(m => m.type === 'way' && (m.role === 'outer' || m.role === ''))
+    .map(m => m.ref);
+  const innerWayIds = rel.members
+    .filter(m => m.type === 'way' && m.role === 'inner')
+    .map(m => m.ref);
+
+  setStatus('Assembling outer rings...');
+  const outer = assembleRings(outerWayIds, ways, nodes);
+  setStatus('Assembling inner rings...');
+  const inner = assembleRings(innerWayIds, ways, nodes);
+
+  // Report outer ring status
+  if (outer.closedRings.length > 0) {
+    results.push({ severity: 'pass', title: outer.closedRings.length + ' closed outer ring(s)',
+      detail: 'Outer ways form ' + outer.closedRings.length + ' complete ring(s).' });
+  }
+  if (outer.unclosedChains.length > 0) {
+    for (const chain of outer.unclosedChains) {
+      const startCoord = chain.coords[0];
+      const endCoord = chain.coords[chain.coords.length - 1];
+      let coordInfo = '';
+      if (startCoord && endCoord) {
+        coordInfo = 'Gap endpoints: (' + startCoord[1].toFixed(5) + ', ' + startCoord[0].toFixed(5) + ') and (' + endCoord[1].toFixed(5) + ', ' + endCoord[0].toFixed(5) + ')';
+      }
+      results.push({ severity: 'error', title: 'Unclosed outer ring (' + chain.wayIds.length + ' way(s))',
+        detail: 'These outer ways do not form a closed ring. The chain of ' + chain.wayIds.length + ' way(s) has a gap.',
+        suggestion: 'Connect the endpoints or add missing ways. Way IDs: ' + chain.wayIds.join(', '),
+        coords: coordInfo,
+        gapStart: startCoord,
+        gapEnd: endCoord });
+    }
+  }
+
+  if (outerWayIds.length > 0 && outer.closedRings.length === 0 && outer.unclosedChains.length === 0) {
+    results.push({ severity: 'error', title: 'No outer geometry could be assembled',
+      detail: 'All outer ways are missing or have no nodes.' });
+  }
+
+  // Inner rings
+  if (inner.closedRings.length > 0) {
+    results.push({ severity: 'pass', title: inner.closedRings.length + ' closed inner ring(s)',
+      detail: 'Inner ways form ' + inner.closedRings.length + ' complete ring(s).' });
+  }
+  if (inner.unclosedChains.length > 0) {
+    for (const chain of inner.unclosedChains) {
+      const startCoord = chain.coords[0];
+      const endCoord = chain.coords[chain.coords.length - 1];
+      let coordInfo = '';
+      if (startCoord && endCoord) {
+        coordInfo = 'Gap endpoints: (' + startCoord[1].toFixed(5) + ', ' + startCoord[0].toFixed(5) + ') and (' + endCoord[1].toFixed(5) + ', ' + endCoord[0].toFixed(5) + ')';
+      }
+      results.push({ severity: 'error', title: 'Unclosed inner ring (' + chain.wayIds.length + ' way(s))',
+        detail: 'These inner ways do not form a closed ring.',
+        suggestion: 'Connect the endpoints. Way IDs: ' + chain.wayIds.join(', '),
+        coords: coordInfo,
+        gapStart: startCoord,
+        gapEnd: endCoord });
+    }
+  }
+
+  // Ring quality checks
+  for (const ring of outer.closedRings) {
+    // Check winding order (shoelace)
+    const area = shoelaceArea(ring.coords);
+    if (Math.abs(area) < 1e-12) {
+      results.push({ severity: 'error', title: 'Zero-area outer ring',
+        detail: 'An outer ring has zero area (degenerate geometry — points may be collinear).' });
+    }
+
+    // Self-intersection: check for duplicate nodes at non-adjacent positions
+    const dupes = findDuplicateNodes(ring.nodeIds);
+    if (dupes.length > 0) {
+      results.push({ severity: 'warning', title: 'Possible self-intersection in outer ring',
+        detail: 'Node(s) ' + dupes.join(', ') + ' appear at non-adjacent positions in the ring, which may indicate a self-intersection.',
+        suggestion: 'Check the ring geometry in an editor like JOSM.' });
+    }
+  }
+
+  return {
+    results,
+    outerRings: outer.closedRings,
+    innerRings: inner.closedRings,
+    outerChains: outer.unclosedChains,
+    innerChains: inner.unclosedChains
+  };
+}
+
+function shoelaceArea(coords) {
+  let area = 0;
+  for (let i = 0; i < coords.length - 1; i++) {
+    area += coords[i][0] * coords[i + 1][1];
+    area -= coords[i + 1][0] * coords[i][1];
+  }
+  return area / 2;
+}
+
+function findDuplicateNodes(nodeIds) {
+  const seen = new Map(); // nodeId -> index
+  const dupes = [];
+  for (let i = 0; i < nodeIds.length - 1; i++) { // skip last (same as first)
+    const nid = nodeIds[i];
+    if (seen.has(nid)) {
+      const prev = seen.get(nid);
+      if (i - prev > 1) dupes.push(nid);
+    }
+    seen.set(nid, i);
+  }
+  return dupes;
+}
+
+// --- Visualization ---
+
+function renderVisualization(outerRings, innerRings, outerChains, innerChains) {
+  const allCoords = [];
+  const collect = items => items.forEach(r => r.coords.forEach(c => allCoords.push(c)));
+  collect(outerRings);
+  collect(innerRings);
+  collect(outerChains);
+  collect(innerChains);
+
+  if (allCoords.length === 0) return '';
+
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  for (const [x, y] of allCoords) {
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+  }
+
+  const pad = 0.05;
+  const dx = (maxX - minX) || 0.001;
+  const dy = (maxY - minY) || 0.001;
+  minX -= dx * pad; maxX += dx * pad;
+  minY -= dy * pad; maxY += dy * pad;
+
+  const W = 800, H = 400;
+  const scaleX = W / (maxX - minX);
+  const scaleY = H / (maxY - minY);
+  const scale = Math.min(scaleX, scaleY);
+
+  function tx(x) { return (x - minX) * scale; }
+  function ty(y) { return H - (y - minY) * scale; } // flip Y
+
+  let svg = '<svg id="viz" viewBox="0 0 ' + W + ' ' + H + '" xmlns="http://www.w3.org/2000/svg">';
+
+  // Outer rings - blue fill
+  for (const ring of outerRings) {
+    const pts = ring.coords.map(c => tx(c[0]) + ',' + ty(c[1])).join(' ');
+    svg += '<polygon points="' + pts + '" fill="rgba(59,130,246,0.15)" stroke="#3b82f6" stroke-width="1.5"/>';
+  }
+  // Inner rings - red fill
+  for (const ring of innerRings) {
+    const pts = ring.coords.map(c => tx(c[0]) + ',' + ty(c[1])).join(' ');
+    svg += '<polygon points="' + pts + '" fill="rgba(220,53,69,0.15)" stroke="#dc3545" stroke-width="1.5"/>';
+  }
+  // Unclosed outer chains - orange dashed
+  for (const chain of outerChains) {
+    const pts = chain.coords.map(c => tx(c[0]) + ',' + ty(c[1])).join(' ');
+    svg += '<polyline points="' + pts + '" fill="none" stroke="#f59e0b" stroke-width="2" stroke-dasharray="6,3"/>';
+    // Gap markers
+    if (chain.coords.length >= 2) {
+      const s = chain.coords[0], e = chain.coords[chain.coords.length - 1];
+      svg += '<circle cx="' + tx(s[0]) + '" cy="' + ty(s[1]) + '" r="5" fill="#f59e0b" stroke="#fff" stroke-width="1"/>';
+      svg += '<circle cx="' + tx(e[0]) + '" cy="' + ty(e[1]) + '" r="5" fill="#f59e0b" stroke="#fff" stroke-width="1"/>';
+    }
+  }
+  // Unclosed inner chains - red dashed
+  for (const chain of innerChains) {
+    const pts = chain.coords.map(c => tx(c[0]) + ',' + ty(c[1])).join(' ');
+    svg += '<polyline points="' + pts + '" fill="none" stroke="#dc3545" stroke-width="2" stroke-dasharray="6,3"/>';
+    if (chain.coords.length >= 2) {
+      const s = chain.coords[0], e = chain.coords[chain.coords.length - 1];
+      svg += '<circle cx="' + tx(s[0]) + '" cy="' + ty(s[1]) + '" r="4" fill="#dc3545" stroke="#fff" stroke-width="1"/>';
+      svg += '<circle cx="' + tx(e[0]) + '" cy="' + ty(e[1]) + '" r="4" fill="#dc3545" stroke="#fff" stroke-width="1"/>';
+    }
+  }
+
+  svg += '</svg>';
+  return svg;
+}
+
+// --- Rendering Results ---
+
+function renderResults(rel, diagnostics, geoData) {
+  const container = $('results');
+  let html = '';
+
+  // Summary card
+  const name = rel.tags.name || '(unnamed)';
+  const type = rel.tags.type || '(no type)';
+
+  const errors = diagnostics.filter(d => d.severity === 'error').length;
+  const warnings = diagnostics.filter(d => d.severity === 'warning').length;
+
+  let badgeClass, badgeText;
+  if (errors > 0) {
+    badgeClass = 'badge-error';
+    badgeText = errors + ' error' + (errors > 1 ? 's' : '');
+  } else if (warnings > 0) {
+    badgeClass = 'badge-warning';
+    badgeText = warnings + ' warning' + (warnings > 1 ? 's' : '');
+  } else {
+    badgeClass = 'badge-pass';
+    badgeText = 'Looks OK';
+  }
+
+  html += '<div class="card"><div class="summary-header">';
+  html += '<div class="summary-info">';
+  html += '<div class="relation-name">' + escHtml(name) + '</div>';
+  html += '<div class="relation-meta">Relation <a href="https://www.openstreetmap.org/relation/' + rel.id + '" target="_blank">' + rel.id + '</a>';
+  html += ' &middot; type=' + escHtml(type);
+  html += ' &middot; ' + rel.members.length + ' members</div>';
+  html += '</div>';
+  html += '<span class="badge ' + badgeClass + '">' + badgeText + '</span>';
+  html += '</div></div>';
+
+  // Diagnostics
+  html += '<div class="card"><h2>Diagnostics</h2>';
+  // Sort: errors first, then warnings, info, pass
+  const order = { error: 0, warning: 1, info: 2, pass: 3 };
+  diagnostics.sort((a, b) => order[a.severity] - order[b.severity]);
+  for (const d of diagnostics) {
+    html += '<div class="diag diag-' + d.severity + '">';
+    html += '<strong>' + escHtml(d.title) + '</strong>';
+    html += '<div class="detail">' + escHtml(d.detail) + '</div>';
+    if (d.suggestion) html += '<div class="suggestion">' + escHtml(d.suggestion) + '</div>';
+    if (d.coords) {
+      let coordHtml = escHtml(d.coords);
+      if (d.gapStart) {
+        coordHtml += ' <a href="https://www.openstreetmap.org/#map=18/' + d.gapStart[1].toFixed(5) + '/' + d.gapStart[0].toFixed(5) + '" target="_blank">View gap on map</a>';
+      }
+      html += '<div class="coords">' + coordHtml + '</div>';
+    }
+    html += '</div>';
+  }
+  html += '</div>';
+
+  // Geometry visualization
+  if (geoData) {
+    const vizSvg = renderVisualization(geoData.outerRings, geoData.innerRings, geoData.outerChains, geoData.innerChains);
+    if (vizSvg) {
+      html += '<div class="card"><h2>Geometry</h2>';
+      html += '<div style="font-size:0.75rem;color:var(--gray-500);margin-bottom:0.5rem;">';
+      html += 'Blue = outer rings &middot; Red = inner rings &middot; Dashed = unclosed chains &middot; Dots = gap endpoints</div>';
+      html += vizSvg + '</div>';
+    }
+  }
+
+  // Tags table
+  const tagKeys = Object.keys(rel.tags).sort();
+  if (tagKeys.length > 0) {
+    html += '<div class="card"><h2>Tags</h2><table>';
+    html += '<tr><th>Key</th><th>Value</th></tr>';
+    for (const k of tagKeys) {
+      const relevant = POLYGON_KEYS.has(k) || k === 'type' || k === 'boundary' || k === 'admin_level';
+      html += '<tr><td' + (relevant ? ' class="tag-relevant"' : '') + '>' + escHtml(k) + '</td>';
+      html += '<td' + (relevant ? ' class="tag-relevant"' : '') + '>' + escHtml(rel.tags[k]) + '</td></tr>';
+    }
+    html += '</table></div>';
+  }
+
+  // Member summary
+  html += '<div class="card"><h2>Members</h2><table>';
+  html += '<tr><th>Type</th><th>Role</th><th>Count</th></tr>';
+  const memberGroups = new Map();
+  for (const m of rel.members) {
+    const key = m.type + '|' + (m.role || '(empty)');
+    memberGroups.set(key, (memberGroups.get(key) || 0) + 1);
+  }
+  for (const [key, count] of [...memberGroups.entries()].sort()) {
+    const [type, role] = key.split('|');
+    html += '<tr><td>' + type + '</td><td>' + escHtml(role) + '</td><td>' + count + '</td></tr>';
+  }
+  html += '</table></div>';
+
+  container.innerHTML = html;
+  container.classList.add('visible');
+}
+
+function escHtml(s) {
+  const div = document.createElement('div');
+  div.textContent = String(s);
+  return div.innerHTML;
+}
+
+// --- Main ---
+
+async function analyze() {
+  const input = $('relation-id').value;
+  const id = parseInput(input);
+  if (!id) {
+    clearResults();
+    showError('Please enter a valid relation ID or URL.');
+    return;
+  }
+
+  clearResults();
+  const btn = $('analyze-btn');
+  btn.disabled = true;
+
+  try {
+    // Update URL hash
+    history.replaceState(null, '', '#relation=' + id);
+
+    const data = await fetchRelation(id);
+    setStatus('Parsing response...');
+    const { relation, ways, nodes } = parseResponse(data);
+
+    if (!relation) throw new Error('Could not find relation data in API response.');
+
+    setStatus('Running diagnostics...');
+    const diagnostics = [];
+    diagnostics.push(...checkType(relation));
+    diagnostics.push(...checkTags(relation, ways));
+    diagnostics.push(...checkMembers(relation, ways));
+
+    const geo = checkGeometry(relation, ways, nodes);
+    diagnostics.push(...geo.results);
+
+    setStatus(null);
+    renderResults(relation, diagnostics, geo);
+  } catch (e) {
+    setStatus(null);
+    showError(e.message);
+  } finally {
+    btn.disabled = false;
+  }
+}
+</script>
+</body>
+</html>
